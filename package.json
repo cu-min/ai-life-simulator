@@ -1,0 +1,9 @@
+{
+  "name": "life-again",
+  "version": "0.1.0",
+  "private": true,
+  "description": "人生随机 MVP 微信小程序原型",
+  "scripts": {
+    "test": "node tests/run-tests.js"
+  }
+}

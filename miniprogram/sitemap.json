@@ -1,0 +1,9 @@
+{
+  "desc": "人生随机 sitemap",
+  "rules": [
+    {
+      "action": "allow",
+      "page": "*"
+    }
+  ]
+}
