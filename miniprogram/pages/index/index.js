@@ -1,5 +1,6 @@
 const {
   createEngine,
+  hydrateOpening,
   enterMainLoop,
   advanceStory,
   rollbackToNode,
@@ -10,13 +11,15 @@ const {
 const {
   STORAGE_KEY,
   normalizeRuntimeConfig,
-  getModeLabel,
-  isValidRewriteMode
+  getModeLabel
 } = require("../../utils/runtime-config");
 const {
-  buildBaseViewModel,
-  enhanceViewModel
-} = require("../../utils/rewrite-service");
+  buildOpeningErrorState,
+  buildContinueErrorState,
+  buildPlayingErrorState
+} = require("./page-state");
+
+const AI_PENDING_TEXT = "AI 文案生成中，请稍候";
 
 Page({
   data: {
@@ -40,27 +43,47 @@ Page({
     endingKeywords: [],
     shareLine: "",
     lifeLabel: "",
-    modeSelected: false,
-    rewriteMode: "",
-    rewriteModeLabel: "先选择一种文本模式",
-    rewriteProvider: "mock"
+    isGenerating: false,
+    modeSelected: true,
+    rewriteMode: "ai_rewrite",
+    rewriteModeLabel: "AI 动态生成",
+    rewriteProvider: "cloud_proxy",
+    errorNotice: "",
+    retryAction: "",
+    retryLabel: ""
   },
 
   onLoad() {
-    this.renderRevision = 0;
     this.loadRuntimeConfig();
-    this.resetToModeSelection();
+    this.resetHome();
   },
 
   onShareAppMessage() {
     return {
-      title: this.data.shareLine || "人生无法选择开局，但你可以决定走向。",
+      title: this.data.shareLine || "平行世界的另一个你",
       path: "/pages/index/index"
     };
   },
 
-  resetToModeSelection() {
+  loadRuntimeConfig() {
+    const app = getApp();
+    const runtimeConfig = normalizeRuntimeConfig(
+      wx.getStorageSync(STORAGE_KEY) || app.globalData.runtimeConfig || null
+    );
+    this.runtimeConfig = runtimeConfig;
+    app.globalData.runtimeConfig = runtimeConfig;
+    wx.setStorageSync(STORAGE_KEY, runtimeConfig);
+    this.setData({
+      modeSelected: true,
+      rewriteMode: runtimeConfig.rewriteMode,
+      rewriteModeLabel: getModeLabel(runtimeConfig.rewriteMode),
+      rewriteProvider: runtimeConfig.provider
+    });
+  },
+
+  resetHome() {
     this.engine = null;
+    this.retryContext = null;
     wx.removeStorageSync("life-session");
     this.setData({
       screen: "home",
@@ -82,51 +105,15 @@ Page({
       endingText: "",
       endingKeywords: [],
       shareLine: "",
-      lifeLabel: ""
-    });
-  },
-
-  loadRuntimeConfig() {
-    const app = getApp();
-    const rawRuntimeConfig = wx.getStorageSync(STORAGE_KEY) || null;
-    const migratedRuntimeConfig =
-      rawRuntimeConfig &&
-      typeof rawRuntimeConfig === "object" &&
-      rawRuntimeConfig.provider === "mock"
-        ? Object.assign({}, rawRuntimeConfig, { provider: "cloud_proxy" })
-        : rawRuntimeConfig;
-    const hasStoredMode =
-      migratedRuntimeConfig &&
-      typeof migratedRuntimeConfig === "object" &&
-      isValidRewriteMode(migratedRuntimeConfig.rewriteMode);
-    const runtimeConfig = normalizeRuntimeConfig(
-      hasStoredMode ? migratedRuntimeConfig : app.globalData.runtimeConfig || null
-    );
-    app.globalData.runtimeConfig = runtimeConfig;
-    this.runtimeConfig = runtimeConfig;
-    if (migratedRuntimeConfig) {
-      wx.setStorageSync(STORAGE_KEY, runtimeConfig);
-    }
-    this.syncConfigToData(hasStoredMode);
-  },
-
-  persistRuntimeConfig() {
-    const app = getApp();
-    this.runtimeConfig = normalizeRuntimeConfig(this.runtimeConfig);
-    app.globalData.runtimeConfig = this.runtimeConfig;
-    wx.setStorageSync(STORAGE_KEY, this.runtimeConfig);
-    this.syncConfigToData(true);
-  },
-
-  syncConfigToData(modeSelected) {
-    const config = normalizeRuntimeConfig(this.runtimeConfig);
-    const selected =
-      typeof modeSelected === "boolean" ? modeSelected : this.data.modeSelected;
-    this.setData({
-      modeSelected: selected,
-      rewriteMode: selected ? config.rewriteMode : "",
-      rewriteModeLabel: selected ? getModeLabel(config.rewriteMode) : "先选择一种文本模式",
-      rewriteProvider: config.provider
+      lifeLabel: "",
+      isGenerating: false,
+      rewriteMode: this.runtimeConfig.rewriteMode,
+      rewriteModeLabel: getModeLabel(this.runtimeConfig.rewriteMode),
+      rewriteProvider: this.runtimeConfig.provider,
+      modeSelected: true,
+      errorNotice: "",
+      retryAction: "",
+      retryLabel: ""
     });
   },
 
@@ -141,27 +128,8 @@ Page({
     wx.setStorageSync("life-session", this.engine);
   },
 
-  async refreshViewFromEngine() {
+  syncFromEngine() {
     if (!this.engine || !this.engine.run) {
-      return;
-    }
-    const revision = (this.renderRevision || 0) + 1;
-    this.renderRevision = revision;
-    const baseView = buildBaseViewModel(this.engine, this.runtimeConfig);
-    this.syncFromView(baseView);
-    const enhancedView = await enhanceViewModel(
-      this.engine,
-      baseView,
-      this.runtimeConfig
-    );
-    if (revision !== this.renderRevision) {
-      return;
-    }
-    this.syncFromView(enhancedView);
-  },
-
-  syncFromView(viewModel) {
-    if (!viewModel) {
       return;
     }
     const run = this.engine.run;
@@ -177,59 +145,94 @@ Page({
       }));
 
     this.setData({
-      screen: viewModel.screen,
-      statusLine: viewModel.statusLine,
-      undercurrent: viewModel.undercurrent,
-      openingTitle: viewModel.openingTitle,
-      openingText: viewModel.openingText,
-      narrativeText: viewModel.narrativeText,
-      choices: viewModel.choices,
+      screen: run.phase === "opening" ? "opening" : run.phase === "ending" ? "ending" : "playing",
+      statusLine: run.narrativeProjection ? run.narrativeProjection.feeling : "",
+      undercurrent: run.narrativeProjection ? run.narrativeProjection.undercurrent : [],
+      openingTitle: run.openingNode ? run.openingNode.title : "",
+      openingText: run.openingNode ? run.openingNode.text : "",
+      narrativeText: run.currentNode ? run.currentNode.text : "",
+      choices: run.currentNode ? run.currentNode.choices : [],
       selectedChoiceIndex: -1,
       freeformInput: "",
-      safetyWarning: viewModel.safetyWarning,
+      safetyWarning: run.pendingSafetyWarning || "",
       rollbackItems,
-      endingText: viewModel.endingText,
-      endingKeywords: viewModel.endingKeywords,
-      shareLine: viewModel.shareLine,
-      lifeLabel: viewModel.lifeLabel,
-      rewriteMode: viewModel.rewriteMode,
-      rewriteModeLabel: getModeLabel(viewModel.rewriteMode),
-      rewriteProvider: viewModel.rewriteProvider,
-      modeSelected: true
+      endingText: run.endingSummary ? run.endingSummary.text : "",
+      endingKeywords: run.endingSummary ? run.endingSummary.keywords : [],
+      shareLine: run.endingSummary && run.endingSummary.share_line
+        ? run.endingSummary.share_line
+        : "人生无法选择开局，但你可以决定走向。",
+      lifeLabel: `第 ${run.runIndex} 段人生`,
+      isGenerating: false,
+      rewriteMode: this.runtimeConfig.rewriteMode,
+      rewriteModeLabel: getModeLabel(this.runtimeConfig.rewriteMode),
+      rewriteProvider: this.runtimeConfig.provider,
+      modeSelected: true,
+      errorNotice: "",
+      retryAction: "",
+      retryLabel: ""
     });
+    this.retryContext = null;
   },
 
   startLife() {
-    if (!this.data.modeSelected) {
-      wx.showToast({
-        title: "先选一种文本模式",
-        icon: "none"
-      });
-      return;
-    }
-
     this.setData({
       screen: "loading",
       timelineOpen: false,
-      paymentSheetVisible: false
+      paymentSheetVisible: false,
+      isGenerating: true,
+      errorNotice: "",
+      retryAction: "",
+      retryLabel: ""
     });
 
-    setTimeout(() => {
-      const app = getApp();
-      const meta = app.globalData.engineMeta || wx.getStorageSync("life-meta") || null;
-      this.engine = createEngine(meta);
-      this.persistEngine();
-      this.refreshViewFromEngine();
+    setTimeout(async () => {
+      await this.generateOpening(false);
     }, 1200);
   },
 
-  continueOpening() {
+  async generateOpening(reuseCurrentEngine) {
+    try {
+      if (!reuseCurrentEngine || !this.engine) {
+        const app = getApp();
+        const meta = app.globalData.engineMeta || wx.getStorageSync("life-meta") || null;
+        this.engine = createEngine(meta);
+      }
+      this.retryContext = {
+        type: "opening"
+      };
+      this.engine = await hydrateOpening(this.engine, this.runtimeConfig);
+      this.persistEngine();
+      this.syncFromEngine();
+    } catch (error) {
+      this.handleAsyncError("opening", error);
+    }
+  },
+
+  async continueOpening() {
     if (!this.engine) {
       return;
     }
-    this.engine = enterMainLoop(this.engine);
-    this.persistEngine();
-    this.refreshViewFromEngine();
+    this.retryContext = {
+      type: "continue"
+    };
+    this.setData({
+      screen: "playing",
+      narrativeText: "AI 文案生成中，请稍候",
+      choices: [],
+      selectedChoiceIndex: -1,
+      freeformInput: "",
+      isGenerating: true,
+      errorNotice: "",
+      retryAction: "",
+      retryLabel: ""
+    });
+    try {
+      this.engine = await enterMainLoop(this.engine, this.runtimeConfig);
+      this.persistEngine();
+      this.syncFromEngine();
+    } catch (error) {
+      this.handleAsyncError("continue", error);
+    }
   },
 
   selectChoice(event) {
@@ -245,8 +248,11 @@ Page({
     });
   },
 
-  submitTurn() {
+  async submitTurn() {
     if (!this.engine || !this.engine.run || !this.engine.run.currentNode) {
+      return;
+    }
+    if (this.data.isGenerating) {
       return;
     }
 
@@ -264,12 +270,41 @@ Page({
       return;
     }
 
-    this.engine = advanceStory(this.engine, {
-      choiceLabel: selectedChoice,
-      freeformText
+    this.setData({
+      narrativeText: AI_PENDING_TEXT,
+      choices: [],
+      isGenerating: true,
+      errorNotice: "",
+      retryAction: "",
+      retryLabel: ""
     });
-    this.persistEngine();
-    this.refreshViewFromEngine();
+    this.retryContext = {
+      type: "event",
+      selectedChoiceIndex: this.data.selectedChoiceIndex,
+      freeformText,
+      restoreState: {
+        narrativeText: this.data.narrativeText,
+        choices: this.data.choices.slice(),
+        selectedChoiceIndex: this.data.selectedChoiceIndex,
+        freeformInput: this.data.freeformInput,
+        safetyWarning: this.data.safetyWarning
+      }
+    };
+
+    try {
+      this.engine = await advanceStory(
+        this.engine,
+        {
+          choiceLabel: selectedChoice,
+          freeformText
+        },
+        this.runtimeConfig
+      );
+      this.persistEngine();
+      this.syncFromEngine();
+    } catch (error) {
+      this.handleAsyncError("event", error);
+    }
   },
 
   toggleTimeline() {
@@ -312,10 +347,13 @@ Page({
     if (!this.engine || !this.data.paymentTarget) {
       return;
     }
+    this.setData({
+      isGenerating: true
+    });
     this.engine = consumeRollback(this.engine);
     this.engine = rollbackToNode(this.engine, this.data.paymentTarget);
     this.persistEngine();
-    this.refreshViewFromEngine();
+    this.syncFromEngine();
     this.setData({
       paymentSheetVisible: false,
       paymentTarget: null,
@@ -327,35 +365,94 @@ Page({
     });
   },
 
+  handleAsyncError(slot, error) {
+    console.warn("[page-ai-error]", {
+      slot,
+      code: error && error.code ? error.code : "unknown_error",
+      reason: error && error.message ? error.message : "unknown_error"
+    });
+
+    if (slot === "opening") {
+      this.setData(buildOpeningErrorState(error));
+      return;
+    }
+
+    if (slot === "continue") {
+      const openingText =
+        this.engine && this.engine.run && this.engine.run.openingNode
+          ? this.engine.run.openingNode.text
+          : "";
+      this.setData(buildContinueErrorState(error, openingText));
+      return;
+    }
+
+    const restoreState =
+      this.retryContext && this.retryContext.restoreState
+        ? this.retryContext.restoreState
+        : {
+            narrativeText:
+              this.engine && this.engine.run && this.engine.run.currentNode
+                ? this.engine.run.currentNode.text
+                : "",
+            choices:
+              this.engine && this.engine.run && this.engine.run.currentNode
+                ? this.engine.run.currentNode.choices
+                : [],
+            selectedChoiceIndex: -1,
+            freeformInput: "",
+            safetyWarning:
+              this.engine && this.engine.run ? this.engine.run.pendingSafetyWarning || "" : ""
+          };
+    this.setData(buildPlayingErrorState(error, restoreState));
+  },
+
+  retryLastAction() {
+    if (!this.retryContext || this.data.isGenerating) {
+      return;
+    }
+
+    if (this.retryContext.type === "opening") {
+      this.setData({
+        screen: "loading",
+        isGenerating: true,
+        errorNotice: "",
+        retryAction: "",
+        retryLabel: ""
+      });
+      this.generateOpening(Boolean(this.engine));
+      return;
+    }
+
+    if (this.retryContext.type === "continue") {
+      this.continueOpening();
+      return;
+    }
+
+    if (this.retryContext.type === "event") {
+      this.setData(
+        Object.assign(
+          {
+            errorNotice: "",
+            retryAction: "",
+            retryLabel: ""
+          },
+          {
+            selectedChoiceIndex: this.retryContext.selectedChoiceIndex,
+            freeformInput: this.retryContext.freeformText
+          }
+        ),
+        () => {
+          this.submitTurn();
+        }
+      );
+    }
+  },
+
   restartLife() {
     const app = getApp();
     const meta = this.engine ? exportMeta(this.engine) : app.globalData.engineMeta || null;
     app.globalData.engineMeta = meta;
     wx.setStorageSync("life-meta", meta);
-    wx.removeStorageSync("life-session");
-    this.setData({
-      screen: "home",
-      timelineOpen: false,
-      paymentSheetVisible: false,
-      selectedChoiceIndex: -1,
-      freeformInput: ""
-    });
-    this.engine = null;
-    this.syncConfigToData(true);
-  },
-
-  setRewriteMode(event) {
-    const mode = event.currentTarget.dataset.mode;
-    const nextConfig = Object.assign({}, this.runtimeConfig, { rewriteMode: mode });
-    if (mode === "ai_rewrite" && (!nextConfig.provider || nextConfig.provider === "mock")) {
-      nextConfig.provider = "cloud_proxy";
-    }
-    this.runtimeConfig = normalizeRuntimeConfig(
-      nextConfig
-    );
-    this.persistRuntimeConfig();
-    if (this.engine) {
-      this.refreshViewFromEngine();
-    }
+    this.resetHome();
   }
 });

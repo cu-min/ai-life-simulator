@@ -1,2 +1,3 @@
 require("./story-engine.test");
-require("./rewrite-service.test");
+require("./cloudfunction-rewrite.test");
+require("./page-state.test");

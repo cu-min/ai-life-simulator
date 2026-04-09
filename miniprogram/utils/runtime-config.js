@@ -1,15 +1,13 @@
 const STORAGE_KEY = "life-runtime-config";
 
 const DEFAULT_RUNTIME_CONFIG = {
-  rewriteMode: "local_only",
+  rewriteMode: "ai_rewrite",
   provider: "cloud_proxy",
-  rewriteTimeoutMs: 22000,
-  fallbackToLocal: true,
-  enableRewriteLogs: true,
+  rewriteTimeoutMs: 15000,
   cloudFunctionName: "rewriteLifeText"
 };
 
-const ALLOWED_MODES = ["local_only", "ai_rewrite"];
+const ALLOWED_MODES = ["ai_rewrite"];
 
 function normalizeRuntimeConfig(config) {
   const merged = Object.assign({}, DEFAULT_RUNTIME_CONFIG, config || {});
@@ -25,8 +23,6 @@ function normalizeRuntimeConfig(config) {
       typeof merged.rewriteTimeoutMs === "number" && merged.rewriteTimeoutMs > 0
         ? merged.rewriteTimeoutMs
         : DEFAULT_RUNTIME_CONFIG.rewriteTimeoutMs,
-    fallbackToLocal: merged.fallbackToLocal !== false,
-    enableRewriteLogs: merged.enableRewriteLogs !== false,
     cloudFunctionName:
       typeof merged.cloudFunctionName === "string" && merged.cloudFunctionName.trim()
         ? merged.cloudFunctionName.trim()
@@ -35,7 +31,7 @@ function normalizeRuntimeConfig(config) {
 }
 
 function getModeLabel(mode) {
-  return mode === "ai_rewrite" ? "AI 改写增强" : "纯本地";
+  return mode === "ai_rewrite" ? "AI 动态生成" : "AI 动态生成";
 }
 
 function isValidRewriteMode(mode) {

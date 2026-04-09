@@ -1,57 +1,46 @@
 <view class="page-shell">
+
+  <!-- 首页 -->
   <view wx:if="{{screen === 'home'}}" class="home-screen">
-    <view class="hero-eyebrow">人生随机</view>
-    <view class="mode-panel">
-      <view class="mode-title">文本模式</view>
-      <view class="mode-switch">
-        <button
-          class="mode-btn {{rewriteMode === 'local_only' ? 'mode-btn-active' : ''}}"
-          data-mode="local_only"
-          bindtap="setRewriteMode"
-        >
-          纯本地
-        </button>
-        <button
-          class="mode-btn {{rewriteMode === 'ai_rewrite' ? 'mode-btn-active' : ''}}"
-          data-mode="ai_rewrite"
-          bindtap="setRewriteMode"
-        >
-          AI 改写增强
-        </button>
-      </view>
-      <view class="mode-caption">当前：{{rewriteModeLabel}} · provider: {{rewriteProvider}}</view>
-    </view>
     <view class="hero-copy">
       <text>人生无法选择开局，</text>
       <text>但你可以决定走向。</text>
     </view>
-    <button class="primary-btn" bindtap="startLife" disabled="{{!modeSelected}}">
-      {{modeSelected ? "开始这段人生" : "先选择模式"}}
+    <button class="primary-btn" bindtap="startLife">
+      开始这段人生
     </button>
   </view>
 
+  <!-- 加载 -->
   <view wx:if="{{screen === 'loading'}}" class="loading-screen">
     <view class="loading-copy">命运正在生成…</view>
     <view class="loading-subcopy">有些事很快就会发生。</view>
   </view>
 
+  <!-- 开局 -->
   <view wx:if="{{screen === 'opening'}}" class="story-screen">
     <view class="chapter-chip">{{lifeLabel}}</view>
     <view class="opening-title">{{openingTitle}}</view>
     <view class="monologue-block">{{openingText}}</view>
-    <button class="primary-btn" bindtap="continueOpening">继续</button>
+    <view wx:if="{{errorNotice}}" class="ai-error-note">{{errorNotice}}</view>
+    <button wx:if="{{retryAction}}" class="secondary-btn" bindtap="retryLastAction" disabled="{{isGenerating}}">
+      {{isGenerating ? "生成中..." : retryLabel}}
+    </button>
+    <button wx:else class="primary-btn" bindtap="continueOpening" disabled="{{isGenerating}}">
+      {{isGenerating ? "生成中..." : "继续"}}
+    </button>
   </view>
 
+  <!-- 游戏中 -->
   <view wx:if="{{screen === 'playing'}}" class="story-screen">
-    <view class="mode-inline">当前：{{rewriteModeLabel}}</view>
     <view class="status-line">{{statusLine}}</view>
-    <view wx:if="{{undercurrent.length}}" class="status-subline">
-      <block wx:for="{{undercurrent}}" wx:key="*this">
-        <text>{{item}}</text>
-      </block>
-    </view>
 
     <view class="monologue-block">{{narrativeText}}</view>
+
+    <view wx:if="{{errorNotice}}" class="ai-error-note">{{errorNotice}}</view>
+    <button wx:if="{{retryAction === 'event'}}" class="secondary-btn" bindtap="retryLastAction" disabled="{{isGenerating}}">
+      {{isGenerating ? "生成中..." : retryLabel}}
+    </button>
 
     <view wx:if="{{safetyWarning}}" class="safety-note">{{safetyWarning}}</view>
 
@@ -62,6 +51,7 @@
         class="choice-btn {{selectedChoiceIndex === index ? 'choice-btn-active' : ''}}"
         data-index="{{index}}"
         bindtap="selectChoice"
+        disabled="{{isGenerating}}"
       >
         {{item}}
       </button>
@@ -69,21 +59,24 @@
 
     <textarea
       class="freeform-box"
-      placeholder="写下你的想法…"
+      placeholder="写下你的想法，或者直接点继续…"
       maxlength="80"
       value="{{freeformInput}}"
       bindinput="onInputChange"
+      disabled="{{isGenerating}}"
     />
 
-    <button class="primary-btn" bindtap="submitTurn">继续</button>
+    <button class="primary-btn" bindtap="submitTurn" disabled="{{isGenerating}}">
+      {{isGenerating ? "生成中..." : "继续"}}
+    </button>
 
     <view class="timeline-trigger" bindtap="toggleTimeline">
       你的人生轨迹
     </view>
   </view>
 
+  <!-- 结局 -->
   <view wx:if="{{screen === 'ending'}}" class="story-screen">
-    <view class="mode-inline">当前：{{rewriteModeLabel}}</view>
     <view class="status-line">这一段人生，走到这里了。</view>
     <view class="monologue-block">{{endingText}}</view>
     <view class="ending-keywords">
@@ -95,6 +88,7 @@
     <button class="ghost-btn" bindtap="restartLife">重开一下</button>
   </view>
 
+  <!-- 人生轨迹 -->
   <view wx:if="{{timelineOpen}}" class="sheet-mask" bindtap="closeTimeline"></view>
   <view wx:if="{{timelineOpen}}" class="timeline-sheet">
     <view class="sheet-title">你的人生轨迹</view>
@@ -111,6 +105,7 @@
     </view>
   </view>
 
+  <!-- 回退确认 -->
   <view wx:if="{{paymentSheetVisible}}" class="sheet-mask"></view>
   <view wx:if="{{paymentSheetVisible}}" class="payment-sheet">
     <view class="sheet-title">回到过去</view>
@@ -119,4 +114,5 @@
     <button class="primary-btn" bindtap="confirmRollback">确认</button>
     <button class="ghost-btn" bindtap="cancelRollback">先不了</button>
   </view>
+
 </view>

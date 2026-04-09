@@ -206,6 +206,16 @@
   line-height: 1.6;
 }
 
+.ai-error-note {
+  margin-top: 24rpx;
+  padding: 22rpx 24rpx;
+  border-radius: 24rpx;
+  background: rgba(117, 57, 41, 0.1);
+  color: #7a3c2a;
+  font-size: 26rpx;
+  line-height: 1.6;
+}
+
 .ending-keywords {
   display: flex;
   flex-wrap: wrap;
