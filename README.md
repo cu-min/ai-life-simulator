@@ -1,66 +1,64 @@
-# 人生随机
+# 人生随机（life-again）
 
-微信小程序原型，当前只保留一条真实运行链路：
+一款**微信小程序**：随机生成角色底牌与人生状态，用 AI 写叙事与选项；玩家在本地推进回合、必要时回退关键节点，直至抵达结局。
 
-- 小程序页面：`miniprogram/pages/index/`
-- 主引擎入口：`miniprogram/utils/story-engine.js`
-- 实际实现：`miniprogram/utils/story-engine-vnext.js`
-- 云函数：`cloudfunctions/rewriteLifeText/`
+## 功能概览
 
-## 当前架构
+- **开局角色生成**：出身、家庭、MBTI、天赋、心结（`heart_matter`）等会影响叙事与后续变化
+- **回合叙事**：每回合 3 个短选项（≤12 字），也支持用户自由输入（带安全过滤）
+- **状态更新**：金钱/健康/情绪/阶段/关系/关键事件等随回合推进演化
+- **回退**：对关键节点提供回退入口（首次可免费，后续按档位计费预览）
+- **结局总结**：生成结局叙事与 `shareLine`（分享用一句话）
 
-1. 小程序首页创建一段人生
-2. `story-engine` 在本地推进状态、回退、结局进度
-3. 小程序通过 `wx.cloud.callFunction` 调用 `rewriteLifeText`
-4. 云函数转发到 OpenAI-compatible 接口
-5. 云函数返回统一结构：
+## 目录结构
 
-```json
-{
-  "ok": true,
-  "text": "...",
-  "choices": ["...", "...", "..."],
-  "state_update": {},
-  "shareLine": "..."
-}
-```
+| 路径 | 作用 |
+|------|------|
+| `miniprogram/` | 小程序前端（开发者工具里“小程序根目录”选这里） |
+| `miniprogram/pages/index/` | 主页面：开局 / 进行中 / 结局、轨迹与回退弹层 |
+| `miniprogram/utils/story.js` | **核心引擎**：角色/状态机、云函数调用、历史节点、回退与结局逻辑 |
+| `miniprogram/utils/runtime-config.js` | 运行时配置：超时、云函数名等 |
+| `miniprogram/utils/story-data.js` | 安全过滤与素材数据（如输入拦截规则） |
+| `cloudfunctions/rewriteLifeText/` | 云函数：入参校验、OpenAI 兼容接口请求、JSON 解析/裁剪、短缓存 |
+| `tests/` | Node 测试：引擎主链路、云函数返回形状、页面状态逻辑 |
 
-失败时会返回同样的结构，但 `ok` 为 `false`，并携带：
+## 工作原理（端到端）
 
-- `errorCode`
-- `errorMessage`
-- `retryable`
+1. 小程序初始化引擎：`createEngine()` 生成角色与初始状态，并创建「开局节点」占位文案。
+2. 小程序调用云函数：`wx.cloud.callFunction({ name: "rewriteLifeText", data: { action: "generateStoryTurn", payload } })`  
+   - 兼容别名：云函数也接受 `action: "generateRewrite"`
+3. 云函数组装 prompt（见 `cloudfunctions/rewriteLifeText/prompt-template.js`），请求上游 LLM，并要求返回**严格 JSON**：
+   - **opening**：`{ text, choices: [], state_update: null }`
+   - **event**：`{ text, choices: [A,B,C], state_update: {...} }`
+   - **ending**：`{ text, shareLine, choices: [], state_update: null }`
+4. 小程序引擎解析返回：
+   - 成功：写入 `history`，应用 `state_update`，更新阶段/关系/关键事件
+   - 失败：统一返回形状，`ok: false` 并带 `errorCode/errorMessage/retryable`，页面进入失败态并提供重试
 
-小程序端不会再把 `"AI 文案生成中，请稍候"` 当作成功结果展示。
+## 快速开始（微信开发者工具）
 
-## 这次修复了什么
+1. 导入**项目根目录**（含 `project.config.json` 的目录）
+2. 在项目设置里把**小程序根目录**指向 `miniprogram`
+3. 开通并绑定云开发环境
+4. 上传并部署云函数 `rewriteLifeText`
+5. 配置云函数环境变量（见下一节）
 
-- 去掉旧的 rewrite 层主链路，避免两套 AI 接法并存
-- 小程序与云函数统一使用 `generateStoryTurn`
-- 云函数兼容旧动作名 `generateRewrite`，避免部署前后短暂错位
-- 云函数不再在失败时返回占位文案伪装成功
-- 页面新增明确失败提示和重试入口
-- 云函数默认超时改为 `12000ms`
-- 小程序默认超时改为 `15000ms`
+提示：修改 `cloudfunctions/rewriteLifeText/` 后，需要**重新上传部署**云函数；仅编译小程序不会同步云端代码。
 
-## 云函数环境变量
+## 云函数环境变量（rewriteLifeText）
 
-请在微信开发者工具里为 `rewriteLifeText` 配置：
+在微信开发者工具 → 云开发 → 云函数 `rewriteLifeText` → 配置环境变量：
 
-- `REWRITE_BASE_URL`
-  - 填当前云环境可稳定访问的 OpenAI-compatible 中转地址
-  - 建议直接写完整接口地址，例如：
-  - `https://your-compatible-host/v1/chat/completions`
-- `REWRITE_API_KEY`
-- `REWRITE_MODEL`
-- `REWRITE_TIMEOUT_MS`
-  - 可选，默认 `12000`
-- `REWRITE_TEMPERATURE`
-  - 可选，默认 `0.55`
-- `REWRITE_MAX_TOKENS`
-  - 可选，默认 `220`
+| 变量 | 说明 |
+|------|------|
+| `REWRITE_BASE_URL` | OpenAI 兼容接口地址（可为根地址或完整 `.../v1/chat/completions`） |
+| `REWRITE_API_KEY` | Bearer Token |
+| `REWRITE_MODEL` | 模型名 |
+| `REWRITE_TIMEOUT_MS` | 可选，默认由云函数内置值兜底 |
+| `REWRITE_TEMPERATURE` | 可选 |
+| `REWRITE_MAX_TOKENS` | 可选 |
 
-如果你继续把上游配成 `https://api.openai.com/`，但当前云环境访问不稳定，页面仍会进入明确失败态并提示重试，而不是一直停在占位文案。
+如果缺少配置，云函数会返回 `missing_rewrite_config`；小程序侧会提示“AI 服务还没配置好…”而不是假装生成成功。
 
 ## 本地测试
 
@@ -68,23 +66,18 @@
 npm test
 ```
 
-覆盖内容：
+会执行 `tests/run-tests.js` 挂载的用例（不需要启动微信开发者工具）。
 
-- 主引擎成功链路
-- 云函数协议与失败码
-- 页面失败态和重试态
+## 常见问题（排错）
 
-## 开发提示
+- **一直提示“AI 服务还没配置好”**：检查云函数 `rewriteLifeText` 是否已部署到当前云环境，并补齐 `REWRITE_BASE_URL / REWRITE_API_KEY / REWRITE_MODEL`
+- **生成超时**：当前默认超时为小程序 `30000ms`、云函数上游 `25000ms`，并对超时错误自动重试 1 次。若仍偶发超时，可继续提高小程序侧 `rewriteTimeoutMs` 与云函数 `REWRITE_TIMEOUT_MS`
+- **选项文案太长导致 UI 撑开**：引擎与云函数都对选项做了长度约束（目标 ≤12 字），优先从 prompt 侧收紧表达
 
-- 微信开发者工具导入项目根目录：`S:\project\life-again`
-- 小程序根目录选择：`miniprogram`
-- 修改云函数后，需要单独重新上传/部署 `rewriteLifeText`
-- 只重新编译小程序，不会更新云函数代码
+## 协议与可扩展点
 
-## 目录说明
+- **Prompt 与 JSON 协议**：`cloudfunctions/rewriteLifeText/prompt-template.js`
+- **云函数解析与裁剪**：`cloudfunctions/rewriteLifeText/index.js`
+- **引擎对外能力**：`miniprogram/utils/story.js`（开局、推进、回退、结局）
 
-- `miniprogram/pages/index/`：首页与交互
-- `miniprogram/utils/story-engine.js`：唯一对外入口
-- `miniprogram/utils/story-engine-vnext.js`：当前真实运行实现
-- `cloudfunctions/rewriteLifeText/`：AI 云函数
-- `tests/`：当前保留链路的测试
+本 README 以“主链路可跑通”为准；更深的叙事策略/数据扩展建议直接从上述三个入口文件开始读。

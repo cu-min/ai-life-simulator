@@ -1,14 +1,20 @@
 {
   "pages": [
-    "pages/index/index"
+    "pages/index/index",
+    "pages/script-list/script-list",
+    "pages/chat/chat",
+    "pages/ending/ending",
+    "pages/privacy/privacy",
+    "pages/agreement/agreement"
   ],
   "window": {
     "backgroundTextStyle": "light",
-    "navigationBarBackgroundColor": "#f5f1e8",
-    "navigationBarTitleText": "人生随机",
+    "navigationBarBackgroundColor": "#f7f7f7",
+    "navigationBarTitleText": "人生对话",
     "navigationBarTextStyle": "black",
-    "backgroundColor": "#f5f1e8"
+    "backgroundColor": "#ededed"
   },
   "style": "v2",
-  "sitemapLocation": "sitemap.json"
+  "sitemapLocation": "sitemap.json",
+  "lazyCodeLoading": "requiredComponents"
 }

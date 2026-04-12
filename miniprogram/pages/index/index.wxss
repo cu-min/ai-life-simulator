@@ -1,327 +1,206 @@
-.page-shell {
+.container {
   min-height: 100vh;
-  padding: 48rpx 36rpx 72rpx;
-  box-sizing: border-box;
-  background:
-    radial-gradient(circle at top, rgba(255, 255, 255, 0.72), transparent 38%),
-    linear-gradient(180deg, #f6f1e8 0%, #efe8dc 100%);
-}
-
-.home-screen,
-.loading-screen,
-.story-screen {
-  min-height: calc(100vh - 120rpx);
   display: flex;
   flex-direction: column;
+  padding: 48rpx 36rpx 64rpx;
+  background: linear-gradient(180deg, #f6f1e8 0%, #efe8dc 100%);
 }
 
-.home-screen {
-  justify-content: center;
-  gap: 40rpx;
+.header {
+  text-align: center;
+  margin-bottom: 48rpx;
+  margin-top: 80rpx;
 }
 
-.hero-eyebrow,
-.chapter-chip {
-  font-size: 24rpx;
-  letter-spacing: 10rpx;
-  text-transform: uppercase;
-  color: #7d7367;
+.title {
+  display: block;
+  font-size: 56rpx;
+  font-weight: 600;
+  color: #2c2c2c;
+  margin-bottom: 16rpx;
 }
 
-.hero-copy {
+.subtitle {
+  display: block;
+  font-size: 28rpx;
+  color: #999;
+  letter-spacing: 4rpx;
+}
+
+/* 每日一聊横幅 */
+.daily-banner {
   display: flex;
-  flex-direction: column;
-  gap: 16rpx;
-  font-size: 54rpx;
-  line-height: 1.35;
-  color: #161616;
-}
-
-.mode-panel {
-  padding: 24rpx;
-  border-radius: 28rpx;
-  background: rgba(255, 255, 255, 0.52);
-}
-
-.mode-title,
-.mode-inline {
-  font-size: 24rpx;
-  color: #71685e;
-}
-
-.mode-switch {
-  display: flex;
-  gap: 14rpx;
-  margin-top: 16rpx;
-}
-
-.mode-btn {
-  flex: 1;
-  min-height: 76rpx;
-  line-height: 76rpx;
-  background: rgba(23, 23, 23, 0.06);
-  color: #2b2621;
-  font-size: 24rpx;
-}
-
-.mode-btn-active {
-  background: #171717;
-  color: #f7f2e9;
-}
-
-.mode-caption {
-  margin-top: 14rpx;
-  font-size: 22rpx;
-  color: #8a8177;
-}
-
-.loading-screen {
   align-items: center;
-  justify-content: center;
-  gap: 18rpx;
+  justify-content: space-between;
+  padding: 28rpx 32rpx;
+  background: #fff;
+  border-radius: 20rpx;
+  margin-bottom: 40rpx;
+  box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.06);
+  opacity: 0.75;
 }
 
-.loading-copy {
-  font-size: 40rpx;
+.daily-banner-left {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
 }
 
-.loading-subcopy {
-  font-size: 26rpx;
-  color: #7d7367;
+.daily-icon {
+  font-size: 44rpx;
 }
 
-.opening-title {
-  margin-top: 24rpx;
-  font-size: 34rpx;
-  color: #2b2621;
-}
-
-.status-line {
-  font-size: 32rpx;
-  line-height: 1.5;
-  color: #2b2621;
-}
-
-.status-subline {
-  margin-top: 14rpx;
+.daily-text {
   display: flex;
   flex-direction: column;
   gap: 6rpx;
-  color: #7b7167;
-  font-size: 25rpx;
-  line-height: 1.6;
 }
 
-.monologue-block {
-  margin-top: 42rpx;
-  padding: 36rpx 0;
-  border-top: 1rpx solid rgba(48, 44, 39, 0.12);
-  border-bottom: 1rpx solid rgba(48, 44, 39, 0.12);
-  font-size: 34rpx;
-  line-height: 1.9;
-  white-space: pre-wrap;
-  color: #161616;
-}
-
-.choice-group {
-  display: flex;
-  flex-direction: column;
-  gap: 16rpx;
-  margin-top: 42rpx;
-}
-
-.choice-btn,
-.primary-btn,
-.secondary-btn,
-.ghost-btn,
-.mini-btn {
-  border: none;
-}
-
-.choice-btn {
-  padding: 0 28rpx;
-  min-height: 92rpx;
-  background: rgba(255, 255, 255, 0.72);
-  color: #2b2621;
+.daily-title {
   font-size: 30rpx;
-  line-height: 92rpx;
-  text-align: left;
+  font-weight: 600;
+  color: #333;
 }
 
-.choice-btn-active {
-  background: #171717;
-  color: #f7f2e9;
+.daily-desc {
+  font-size: 24rpx;
+  color: #999;
 }
 
-.freeform-box {
-  width: 100%;
-  margin-top: 32rpx;
-  min-height: 180rpx;
-  padding: 28rpx;
-  box-sizing: border-box;
-  border-radius: 28rpx;
-  background: rgba(255, 255, 255, 0.68);
-  font-size: 30rpx;
-  line-height: 1.7;
-}
-
-.primary-btn,
-.secondary-btn,
-.ghost-btn {
-  margin-top: 28rpx;
-  min-height: 96rpx;
-  line-height: 96rpx;
-  font-size: 30rpx;
-}
-
-.primary-btn {
-  background: #171717;
-  color: #f7f2e9;
-}
-
-.secondary-btn {
-  background: rgba(255, 255, 255, 0.72);
-  color: #171717;
-}
-
-.ghost-btn {
-  background: transparent;
-  color: #6a6258;
-}
-
-.timeline-trigger {
-  margin-top: auto;
-  padding-top: 42rpx;
-  font-size: 26rpx;
-  color: #6f665d;
-}
-
-.safety-note {
-  margin-top: 24rpx;
-  padding: 22rpx 24rpx;
-  border-radius: 24rpx;
-  background: rgba(40, 37, 34, 0.08);
-  color: #5d554d;
-  font-size: 26rpx;
-  line-height: 1.6;
-}
-
-.ai-error-note {
-  margin-top: 24rpx;
-  padding: 22rpx 24rpx;
-  border-radius: 24rpx;
-  background: rgba(117, 57, 41, 0.1);
-  color: #7a3c2a;
-  font-size: 26rpx;
-  line-height: 1.6;
-}
-
-.ending-keywords {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12rpx;
-  margin-top: 28rpx;
-}
-
-.keyword-chip {
-  padding: 10rpx 22rpx;
+.daily-badge {
+  font-size: 22rpx;
+  color: #999;
+  background: #f0f0f0;
+  padding: 8rpx 20rpx;
   border-radius: 999rpx;
-  background: rgba(23, 23, 23, 0.08);
-  color: #302c27;
-  font-size: 24rpx;
 }
 
-.share-card {
-  margin-top: 32rpx;
-  padding: 28rpx;
-  border-radius: 28rpx;
-  background: rgba(255, 255, 255, 0.72);
+/* 区块标题 */
+.section-label {
   font-size: 28rpx;
-  line-height: 1.7;
+  font-weight: 600;
+  color: #888;
+  margin-bottom: 20rpx;
+  letter-spacing: 2rpx;
 }
 
-.sheet-mask {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.2);
-}
-
-.timeline-sheet,
-.payment-sheet {
-  position: fixed;
-  left: 20rpx;
-  right: 20rpx;
-  bottom: 20rpx;
-  padding: 34rpx 28rpx 30rpx;
-  border-radius: 32rpx;
-  background: #f9f4eb;
-  box-shadow: 0 20rpx 50rpx rgba(0, 0, 0, 0.12);
-  max-height: 72vh;
-  overflow: scroll;
-}
-
-.sheet-title {
-  font-size: 30rpx;
-  color: #1f1f1f;
-}
-
-.sheet-empty {
-  margin-top: 26rpx;
-  font-size: 26rpx;
-  color: #7a7268;
-}
-
-.timeline-item {
-  display: flex;
-  justify-content: space-between;
-  gap: 18rpx;
-  padding: 26rpx 0;
-  border-bottom: 1rpx solid rgba(48, 44, 39, 0.1);
-}
-
-.timeline-title {
-  font-size: 28rpx;
-  color: #1f1f1f;
-}
-
-.timeline-summary {
-  margin-top: 10rpx;
-  font-size: 24rpx;
-  line-height: 1.6;
-  color: #7a7268;
-}
-
-.timeline-actions {
-  min-width: 180rpx;
+/* 分类列表 */
+.categories {
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
-  gap: 12rpx;
+  gap: 20rpx;
+  margin-bottom: 48rpx;
 }
 
-.timeline-price,
-.payment-label,
-.payment-hint {
-  font-size: 24rpx;
-  color: #6d655c;
+.category-item {
+  display: flex;
+  align-items: center;
+  padding: 32rpx 28rpx;
+  background: #fff;
+  border-radius: 16rpx;
+  box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.06);
 }
 
-.payment-label {
-  margin-top: 26rpx;
+.category-item:active {
+  transform: scale(0.98);
+  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.08);
+}
+
+.category-emoji {
+  font-size: 48rpx;
+  margin-right: 24rpx;
+}
+
+.category-name {
+  flex: 1;
+  font-size: 32rpx;
+  font-weight: 500;
+  color: #333;
+}
+
+.category-arrow {
+  font-size: 48rpx;
+  color: #ccc;
+  font-weight: 300;
+}
+
+/* 推荐剧本 */
+.recommended {
+  display: flex;
+  flex-direction: column;
+  gap: 20rpx;
+}
+
+.recommend-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 28rpx 28rpx;
+  background: #fff;
+  border-radius: 16rpx;
+  box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.06);
+}
+
+.recommend-card:active {
+  transform: scale(0.98);
+  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.08);
+}
+
+.recommend-card-left {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  flex: 1;
+}
+
+.recommend-emoji {
+  font-size: 44rpx;
+  flex-shrink: 0;
+}
+
+.recommend-info {
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+  flex: 1;
+}
+
+.recommend-title {
   font-size: 30rpx;
-  color: #1f1f1f;
+  font-weight: 600;
+  color: #333;
 }
 
-.payment-hint {
-  margin-top: 12rpx;
-  line-height: 1.7;
+.recommend-hook {
+  font-size: 26rpx;
+  color: #888;
+  line-height: 1.4;
 }
 
-.mini-btn {
-  padding: 0 22rpx;
-  min-height: 68rpx;
-  line-height: 68rpx;
-  background: #171717;
-  color: #f7f2e9;
+.recommend-start {
+  font-size: 28rpx;
+  color: #576b95;
+  font-weight: 500;
+  flex-shrink: 0;
+  margin-left: 16rpx;
+}
+
+/* 底部协议链接 */
+.footer-links {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16rpx;
+  margin-top: 48rpx;
+  padding-bottom: 32rpx;
+}
+
+.footer-link {
   font-size: 24rpx;
+  color: #bbb;
+}
+
+.footer-divider {
+  font-size: 24rpx;
+  color: #ddd;
 }

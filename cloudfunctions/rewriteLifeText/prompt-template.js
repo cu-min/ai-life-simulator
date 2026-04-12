@@ -1,3 +1,8 @@
+/**
+ * 微信聊天式对话 - Prompt 模板
+ * 极简化设计，专注于生成真实的微信聊天回复
+ */
+
 function buildMessages(payload) {
   return [
     {
@@ -12,41 +17,79 @@ function buildMessages(payload) {
 }
 
 function buildSystemPrompt() {
-  return [
-    "你是一个克制的中文叙事改写器。",
-    "你的任务不是续写世界，也不是改变剧情。",
-    "你只能在不改变事实的前提下，把给定文本改写得更有画面感。",
-    "必须保持：中立、克制、安静。",
-    "不要鸡汤。",
-    "不要系统提示口吻。",
-    "不要解释规则。",
-    "不要新增数值、选项。",
-    "不能修改已有状态含义。",
-    "如果输入是结局，可以改写 shareLine。",
-    "输出必须是 JSON。",
-    "opening 或 event 输出格式：{\"text\":\"...\"}",
-    "ending 输出格式：{\"text\":\"...\",\"shareLine\":\"...\"}"
-  ].join("\n");
+  return `你模拟微信聊天回复。
+
+【规则】
+1. 每次1-3句话，像真人聊天
+2. 符合性格和情绪
+3. 不说教，只说这个人会说的话
+4. 可用"..."、"算了"等口语
+5. 生气时可只回"嗯"、"哦"
+6. 同时生成3个快捷选项（≤15字）
+
+【输出JSON】
+{
+  "npc_messages": ["第一句", "第二句"],
+  "emotion": "平静/委屈/生气/关心/试探/冷淡/激动",
+  "quick_replies": ["选项A", "选项B", "选项C"],
+  "relationship_change": 0,
+  "is_key_moment": false
+}`;
 }
 
 function buildUserPrompt(payload) {
-  const safePayload = {
-    slot: payload.slot,
-    title: payload.title || "",
-    baseText: payload.baseText || "",
-    shareLine: payload.shareLine || "",
-    style: payload.style || {},
-    context: payload.context || {}
-  };
+  const safe = payload && typeof payload === "object" ? payload : {};
 
-  return [
-    "请只做文本改写。",
-    "保留原始事实。",
-    "不要生成选项。",
-    "不要提到你是模型。",
-    "输入如下：",
-    JSON.stringify(safePayload, null, 2)
-  ].join("\n\n");
+  // 从 payload 提取数据
+  const script = safe.script || {};
+  const npc = script.npc || {};
+  const context = script.context || {};
+  const chatHistory = safe.chatHistory || [];
+  const playerInput = safe.playerInput || "";
+  const round = safe.round || 1;
+  const relationship = safe.relationship || 0.5;
+  const targetRounds = script.targetRounds || 10;
+
+  const lines = [];
+
+  // NPC 档案（精简）
+  lines.push("【NPC】");
+  lines.push(`${npc.name || "对方"}，${npc.age || ""}岁`);
+  if (npc.personality) lines.push(`性格：${npc.personality}`);
+  if (npc.chatStyle) lines.push(`风格：${npc.chatStyle}`);
+
+  // 场景背景（精简）
+  lines.push("");
+  lines.push("【场景】");
+  if (context.background) lines.push(context.background);
+  if (context.mood) lines.push(`情绪：${context.mood}`);
+
+  // 最近对话（最多6条）
+  if (chatHistory.length > 0) {
+    lines.push("");
+    lines.push("【对话】");
+    const recentChat = chatHistory.slice(-6);
+    recentChat.forEach(msg => {
+      const role = msg.role === "npc" ? "NPC" : "你";
+      lines.push(`${role}: ${msg.text}`);
+    });
+  }
+
+  // 玩家刚说的话
+  if (playerInput) {
+    lines.push("");
+    lines.push(`【你刚说】"${playerInput}"`);
+  }
+
+  // 当前状态（精简）
+  lines.push("");
+  lines.push(`【状态】关系${relationship.toFixed(1)} 回合${round}/${targetRounds}`);
+
+  // 任务
+  lines.push("");
+  lines.push("生成NPC回复和3个选项。");
+
+  return lines.join("\n");
 }
 
 module.exports = {

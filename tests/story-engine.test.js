@@ -12,7 +12,7 @@ const {
   parseIntent,
   exportMeta,
   screenUserInput
-} = require("../miniprogram/utils/story-engine");
+} = require("../miniprogram/utils/story");
 
 function runTest(name, callback) {
   return Promise.resolve()
@@ -278,6 +278,62 @@ async function main() {
       ),
       (error) => error && error.code === "client_timeout"
     );
+  });
+
+  await runTest("timeout is retried once before success", async () => {
+    let engine = createEngine(null, { seed: 3003 });
+    let callCount = 0;
+    const cloudCaller = async ({ data }) => {
+      callCount += 1;
+      if (callCount === 1) {
+        return new Promise(() => {});
+      }
+      if (data.payload && data.payload.slot === "opening") {
+        return {
+          result: {
+            text: "你十八岁，风还很冷，但你已经开始往前走。",
+            choices: [],
+            state_update: null,
+            shareLine: ""
+          }
+        };
+      }
+      return {
+        result: {
+          text: "你把呼吸压稳了一点，路就继续了。",
+          choices: ["往前走", "先稳住", "再看看"],
+          state_update: null,
+          shareLine: ""
+        }
+      };
+    };
+
+    engine = await hydrateOpening(
+      engine,
+      { cloudFunctionName: "rewriteLifeText", rewriteTimeoutMs: 30 },
+      { cloudCaller }
+    );
+    assert.match(engine.run.openingNode.text, /你十八岁/);
+    assert.equal(callCount, 2);
+  });
+
+  await runTest("non-timeout failures are not retried", async () => {
+    const engine = createEngine(null, { seed: 3004 });
+    let callCount = 0;
+    await assert.rejects(
+      hydrateOpening(
+        engine,
+        { cloudFunctionName: "rewriteLifeText", rewriteTimeoutMs: 30 },
+        {
+          cloudCaller: async () => {
+            callCount += 1;
+            throw new Error("cloud_down");
+          }
+        }
+      ),
+      (error) => error && error.code === "cloud_request_failed"
+    );
+    assert.equal(callCount, 1);
   });
 
   await runTest("server-side config failures bubble up with stable error codes", async () => {

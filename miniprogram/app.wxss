@@ -1,7 +1,16 @@
 page {
+  height: 100%;
   background: #f5f1e8;
-  color: #161616;
-  font-family: "Noto Serif SC", "Songti SC", serif;
+  /* 暖灰墨，避免纯黑 #000 / #161616 */
+  color: #2f2823;
+  font-family: "KaiTi", "STKaiti", "BiauKai", "楷体", "SimKai", serif;
+  overflow-x: hidden;
+}
+
+button,
+textarea,
+input {
+  font-family: "KaiTi", "STKaiti", "BiauKai", "楷体", "SimKai", serif;
 }
 
 button {

@@ -1,2 +1,14 @@
-cloudfunctions/rewriteLifeText/node_modules/
+# 微信开发者工具私有配置（本地个人设置，不提交）
+project.private.config.json
+miniprogram/project.private.config.json
+cloudfunctions/project.private.config.json
+
+# 依赖包
+node_modules/
+cloudfunctions/*/node_modules/
 cloudfunctions/rewriteLifeText/package-lock.json
+
+# 系统文件
+.DS_Store
+Thumbs.db
+*.log

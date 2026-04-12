@@ -1,6 +1,6 @@
 {
   "libVersion": "3.15.1",
-  "projectname": "life-again",
+  "projectname": "%E5%91%BD%E8%BF%90%E4%BA%BA%E7%94%9F",
   "setting": {
     "urlCheck": false,
     "coverView": true,
@@ -9,6 +9,14 @@
     "preloadBackgroundData": false,
     "autoAudits": false,
     "showShadowRootInWxmlPanel": true,
-    "compileHotReLoad": true
+    "compileHotReLoad": true,
+    "useApiHook": true,
+    "useApiHostProcess": true,
+    "useStaticServer": false,
+    "useLanDebug": false,
+    "showES6CompileOption": false,
+    "checkInvalidKey": true,
+    "ignoreDevUnusedFiles": true,
+    "bigPackageSizeSupport": false
   }
 }

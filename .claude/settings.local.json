@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(node tests/chat-engine.test.js)",
+      "Bash(node tests/prompt-template.test.js)",
+      "Bash(node tests/summary.js)",
+      "Bash(find . -type f \\\\\\( -name \"*.backup\" -o -name \"page-state.js\" -o -name \"story-data.js\" -o -name \"runtime-config.js\" \\\\\\) -exec ls -lh {} \\\\;)",
+      "Bash(ls -d s:/project/life-again/miniprogram/pages/*/)"
+    ]
+  }
+}

@@ -1,0 +1,29 @@
+<view class="container">
+  <view class="header">
+    <text class="category-name">{{categoryName}}</text>
+  </view>
+
+  <view class="scripts">
+    <view
+      class="script-item"
+      wx:for="{{scripts}}"
+      wx:key="id"
+      data-id="{{item.id}}"
+      bindtap="onScriptTap"
+    >
+      <view class="script-header">
+        <text class="script-emoji">{{item.emoji}}</text>
+        <text class="script-title">{{item.title}}</text>
+      </view>
+      <view class="script-preview">
+        <text wx:for="{{item.opening}}" wx:key="index" wx:for-item="msg">
+          "{{msg}}"
+        </text>
+      </view>
+      <view class="script-action">
+        <text class="action-text">开始对话</text>
+        <text class="action-arrow">›</text>
+      </view>
+    </view>
+  </view>
+</view>

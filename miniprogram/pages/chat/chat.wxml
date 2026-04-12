@@ -1,0 +1,118 @@
+<view class="page">
+  <!-- 顶部导航栏 -->
+  <view class="navbar">
+    <view class="navbar-title">
+      <text class="npc-name">{{script.npc.name}}</text>
+    </view>
+    <view class="navbar-more">
+      <text>···</text>
+    </view>
+  </view>
+
+  <!-- 聊天消息区域 -->
+  <scroll-view
+    id="chat-container"
+    class="chat-container"
+    scroll-y
+    scroll-into-view="{{scrollIntoView}}"
+  >
+    <view class="messages">
+      <view
+        id="{{msg.id}}"
+        class="message-item {{msg.role === 'user' ? 'message-user' : 'message-npc'}}"
+        wx:for="{{messages}}"
+        wx:for-item="msg"
+        wx:key="id"
+      >
+        <!-- NPC 头像（左侧） -->
+        <view class="avatar avatar-npc" wx:if="{{msg.role === 'npc'}}">{{script.emoji}}</view>
+        <!-- 用户头像（右侧，放在气泡前，配合 row-reverse 渲染到最右） -->
+        <view class="avatar avatar-user" wx:if="{{msg.role === 'user'}}">我</view>
+        <view class="message-bubble">
+          <text>{{msg.text}}</text>
+        </view>
+      </view>
+
+      <!-- 对方正在输入（三点动画） -->
+      <view class="typing-indicator" wx:if="{{isTyping}}">
+        <view class="avatar avatar-npc">{{script.emoji}}</view>
+        <view class="typing-bubble">
+          <view class="dot dot1"></view>
+          <view class="dot dot2"></view>
+          <view class="dot dot3"></view>
+        </view>
+      </view>
+    </view>
+  </scroll-view>
+
+  <!-- 底部操作区 -->
+  <view class="bottom-bar">
+    <!-- 快捷回复 + 输入区 -->
+    <view wx:if="{{!isGenerating}}">
+      <view class="quick-replies">
+        <view
+          class="quick-reply-btn"
+          wx:for="{{quickReplies}}"
+          wx:key="index"
+          data-text="{{item}}"
+          bindtap="onQuickReplyTap"
+        >
+          {{item}}
+        </view>
+      </view>
+
+      <!-- 表情面板 -->
+      <view class="emoji-panel" wx:if="{{showEmoji}}">
+        <view
+          class="emoji-item"
+          wx:for="{{emojis}}"
+          wx:key="index"
+          data-emoji="{{item}}"
+          bindtap="onEmojiTap"
+        >{{item}}</view>
+      </view>
+
+      <!-- 仿微信输入栏 -->
+      <view class="input-bar">
+        <view class="input-bar-text-area" bindtap="onFreeformTap">
+          <text class="input-bar-text">自己输入...</text>
+        </view>
+        <view class="input-bar-emoji-btn" bindtap="onEmojiToggle">
+          <text>😊</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 生成中提示 -->
+    <view class="generating-hint" wx:if="{{isGenerating}}">
+      <text wx:if="{{slowNetworkTip}}">网络有点慢，请稍候...</text>
+      <text wx:else>生成中...</text>
+    </view>
+  </view>
+
+  <!-- 自由输入弹窗 -->
+  <view class="input-modal" wx:if="{{showInput}}">
+    <view class="input-modal-mask" bindtap="onCancelInput"></view>
+    <view class="input-modal-content">
+      <view class="input-modal-header">
+        <text>输入你的回复</text>
+      </view>
+      <textarea
+        class="input-modal-textarea"
+        placeholder="说点什么..."
+        value="{{freeformText}}"
+        bindinput="onFreeformInput"
+        maxlength="200"
+        auto-focus
+      />
+      <view class="input-modal-actions">
+        <button class="input-modal-btn input-modal-cancel" bindtap="onCancelInput">
+          取消
+        </button>
+        <button class="input-modal-btn input-modal-send" bindtap="onSendInput">
+          发送
+        </button>
+      </view>
+    </view>
+  </view>
+</view>

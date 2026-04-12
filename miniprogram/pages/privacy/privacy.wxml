@@ -1,0 +1,31 @@
+<view class="container">
+  <view class="header">
+    <text class="title">隐私政策</text>
+    <text class="update-date">更新日期：2025年4月</text>
+  </view>
+
+  <view class="section">
+    <text class="section-title">一、我们收集的信息</text>
+    <text class="section-body">我们仅收集以下必要信息：\n\n· 微信用户唯一标识（openid）：用于记录使用统计数据（如完成剧本数、选择结局类型）。\n\n· 我们不收集您的姓名、头像、手机号等个人信息。</text>
+  </view>
+
+  <view class="section">
+    <text class="section-title">二、聊天内容不存储</text>
+    <text class="section-body">您与 AI NPC 的全部对话内容在对话结束后立即清除，不会保存至任何服务器或数据库。我们无法查看您的聊天记录。</text>
+  </view>
+
+  <view class="section">
+    <text class="section-title">三、信息使用目的</text>
+    <text class="section-body">收集的 openid 仅用于：\n\n· 统计匿名使用数据（剧本完成率、结局分布）\n· 每日一聊功能的状态记录\n\n我们不会将您的信息用于广告推送或出售给第三方。</text>
+  </view>
+
+  <view class="section">
+    <text class="section-title">四、数据安全</text>
+    <text class="section-body">openid 经过加密存储，不与任何聊天内容关联。我们采用微信云开发基础设施，数据安全由腾讯云保障。</text>
+  </view>
+
+  <view class="section">
+    <text class="section-title">五、联系我们</text>
+    <text class="section-body">如对本隐私政策有任何疑问，请通过小程序内反馈功能与我们联系。</text>
+  </view>
+</view>

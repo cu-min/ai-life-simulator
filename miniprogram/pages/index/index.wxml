@@ -1,118 +1,62 @@
-<view class="page-shell">
-
-  <!-- 首页 -->
-  <view wx:if="{{screen === 'home'}}" class="home-screen">
-    <view class="hero-copy">
-      <text>人生无法选择开局，</text>
-      <text>但你可以决定走向。</text>
-    </view>
-    <button class="primary-btn" bindtap="startLife">
-      开始这段人生
-    </button>
+<view class="container">
+  <view class="header">
+    <text class="title">人生对话</text>
+    <text class="subtitle">Life Chats</text>
   </view>
 
-  <!-- 加载 -->
-  <view wx:if="{{screen === 'loading'}}" class="loading-screen">
-    <view class="loading-copy">命运正在生成…</view>
-    <view class="loading-subcopy">有些事很快就会发生。</view>
-  </view>
-
-  <!-- 开局 -->
-  <view wx:if="{{screen === 'opening'}}" class="story-screen">
-    <view class="chapter-chip">{{lifeLabel}}</view>
-    <view class="opening-title">{{openingTitle}}</view>
-    <view class="monologue-block">{{openingText}}</view>
-    <view wx:if="{{errorNotice}}" class="ai-error-note">{{errorNotice}}</view>
-    <button wx:if="{{retryAction}}" class="secondary-btn" bindtap="retryLastAction" disabled="{{isGenerating}}">
-      {{isGenerating ? "生成中..." : retryLabel}}
-    </button>
-    <button wx:else class="primary-btn" bindtap="continueOpening" disabled="{{isGenerating}}">
-      {{isGenerating ? "生成中..." : "继续"}}
-    </button>
-  </view>
-
-  <!-- 游戏中 -->
-  <view wx:if="{{screen === 'playing'}}" class="story-screen">
-    <view class="status-line">{{statusLine}}</view>
-
-    <view class="monologue-block">{{narrativeText}}</view>
-
-    <view wx:if="{{errorNotice}}" class="ai-error-note">{{errorNotice}}</view>
-    <button wx:if="{{retryAction === 'event'}}" class="secondary-btn" bindtap="retryLastAction" disabled="{{isGenerating}}">
-      {{isGenerating ? "生成中..." : retryLabel}}
-    </button>
-
-    <view wx:if="{{safetyWarning}}" class="safety-note">{{safetyWarning}}</view>
-
-    <view class="choice-group">
-      <button
-        wx:for="{{choices}}"
-        wx:key="*this"
-        class="choice-btn {{selectedChoiceIndex === index ? 'choice-btn-active' : ''}}"
-        data-index="{{index}}"
-        bindtap="selectChoice"
-        disabled="{{isGenerating}}"
-      >
-        {{item}}
-      </button>
-    </view>
-
-    <textarea
-      class="freeform-box"
-      placeholder="写下你的想法，或者直接点继续…"
-      maxlength="80"
-      value="{{freeformInput}}"
-      bindinput="onInputChange"
-      disabled="{{isGenerating}}"
-    />
-
-    <button class="primary-btn" bindtap="submitTurn" disabled="{{isGenerating}}">
-      {{isGenerating ? "生成中..." : "继续"}}
-    </button>
-
-    <view class="timeline-trigger" bindtap="toggleTimeline">
-      你的人生轨迹
-    </view>
-  </view>
-
-  <!-- 结局 -->
-  <view wx:if="{{screen === 'ending'}}" class="story-screen">
-    <view class="status-line">这一段人生，走到这里了。</view>
-    <view class="monologue-block">{{endingText}}</view>
-    <view class="ending-keywords">
-      <text wx:for="{{endingKeywords}}" wx:key="*this" class="keyword-chip">{{item}}</text>
-    </view>
-    <view class="share-card">{{shareLine}}</view>
-    <button class="primary-btn" open-type="share">分享这段结果</button>
-    <button class="secondary-btn" bindtap="toggleTimeline">查看人生轨迹</button>
-    <button class="ghost-btn" bindtap="restartLife">重开一下</button>
-  </view>
-
-  <!-- 人生轨迹 -->
-  <view wx:if="{{timelineOpen}}" class="sheet-mask" bindtap="closeTimeline"></view>
-  <view wx:if="{{timelineOpen}}" class="timeline-sheet">
-    <view class="sheet-title">你的人生轨迹</view>
-    <view wx:if="{{!rollbackItems.length}}" class="sheet-empty">这一局还没有足够关键的节点。</view>
-    <view wx:for="{{rollbackItems}}" wx:key="nodeId" class="timeline-item">
-      <view>
-        <view class="timeline-title">{{item.title}}</view>
-        <view class="timeline-summary">{{item.summary}}</view>
-      </view>
-      <view class="timeline-actions">
-        <view class="timeline-price">{{item.label}}</view>
-        <button class="mini-btn" data-node-id="{{item.nodeId}}" bindtap="askRollback">回到这里</button>
+  <!-- 每日一聊入口（占位，即将上线） -->
+  <view class="daily-banner">
+    <view class="daily-banner-left">
+      <text class="daily-icon">☀️</text>
+      <view class="daily-text">
+        <text class="daily-title">每日一聊</text>
+        <text class="daily-desc">今天，和谁说说心里话？</text>
       </view>
     </view>
+    <view class="daily-badge">即将上线</view>
   </view>
 
-  <!-- 回退确认 -->
-  <view wx:if="{{paymentSheetVisible}}" class="sheet-mask"></view>
-  <view wx:if="{{paymentSheetVisible}}" class="payment-sheet">
-    <view class="sheet-title">回到过去</view>
-    <view class="payment-label">{{paymentLabel}}</view>
-    <view class="payment-hint">{{paymentHint}}</view>
-    <button class="primary-btn" bindtap="confirmRollback">确认</button>
-    <button class="ghost-btn" bindtap="cancelRollback">先不了</button>
+  <!-- 剧本分类 -->
+  <view class="section-label">选择话题</view>
+  <view class="categories">
+    <view
+      class="category-item"
+      wx:for="{{categories}}"
+      wx:key="id"
+      data-id="{{item.id}}"
+      bindtap="onCategoryTap"
+    >
+      <view class="category-emoji">{{item.emoji}}</view>
+      <view class="category-name">{{item.name}}</view>
+      <view class="category-arrow">›</view>
+    </view>
   </view>
 
+  <!-- 推荐剧本 -->
+  <view class="section-label">推荐剧本</view>
+  <view class="recommended">
+    <view
+      class="recommend-card"
+      wx:for="{{recommendedScripts}}"
+      wx:key="id"
+      data-id="{{item.id}}"
+      bindtap="onScriptTap"
+    >
+      <view class="recommend-card-left">
+        <text class="recommend-emoji">{{item.emoji}}</text>
+        <view class="recommend-info">
+          <text class="recommend-title">{{item.title}}</text>
+          <text class="recommend-hook">{{item.hook}}</text>
+        </view>
+      </view>
+      <view class="recommend-start">开始 ›</view>
+    </view>
+  </view>
+
+  <!-- 底部协议入口 -->
+  <view class="footer-links">
+    <text class="footer-link" bindtap="onPrivacyTap">隐私政策</text>
+    <text class="footer-divider">·</text>
+    <text class="footer-link" bindtap="onAgreementTap">用户协议</text>
+  </view>
 </view>

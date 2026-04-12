@@ -1,30 +1,16 @@
-const {
-  STORAGE_KEY,
-  normalizeRuntimeConfig
-} = require("./utils/runtime-config");
-
 App({
-  globalData: {
-    engineMeta: null,
-    runtimeConfig: normalizeRuntimeConfig()
-  },
+  globalData: {},
+
   onLaunch() {
-    try {
-      if (wx.cloud) {
-        wx.cloud.init({
-          env: wx.cloud.DYNAMIC_CURRENT_ENV,
-          traceUser: true
-        });
-      }
-      const meta = wx.getStorageSync("life-meta");
-      if (meta) {
-        this.globalData.engineMeta = meta;
-      }
-      const runtimeConfig = wx.getStorageSync(STORAGE_KEY);
-      this.globalData.runtimeConfig = normalizeRuntimeConfig(runtimeConfig);
-    } catch (error) {
-      this.globalData.engineMeta = null;
-      this.globalData.runtimeConfig = normalizeRuntimeConfig();
+    console.log('App onLaunch');
+
+    // 初始化云开发
+    if (wx.cloud) {
+      wx.cloud.init({
+        env: wx.cloud.DYNAMIC_CURRENT_ENV,
+        traceUser: true
+      });
+      console.log('云开发初始化成功');
     }
   }
 });

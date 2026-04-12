@@ -1,0 +1,36 @@
+<view class="container">
+  <view class="header">
+    <text class="title">用户协议</text>
+    <text class="update-date">更新日期：2025年4月</text>
+  </view>
+
+  <view class="section">
+    <text class="section-title">一、服务说明</text>
+    <text class="section-body">「人生对话」是一款基于 AI 的模拟聊天小程序，提供虚构场景下的对话体验。所有 NPC 角色均由 AI 扮演，对话内容为虚构创作，不代表真实人物的观点或立场。</text>
+  </view>
+
+  <view class="section">
+    <text class="section-title">二、使用规范</text>
+    <text class="section-body">使用本产品，您同意：\n\n· 不将本产品用于任何违法违规用途\n· 不输入涉及暴力、色情、政治敏感等违禁内容\n· 理解 AI 生成内容具有随机性，不构成任何建议或指导\n· 本产品为娱乐/情感体验产品，不能替代专业心理咨询</text>
+  </view>
+
+  <view class="section">
+    <text class="section-title">三、心理健康提示</text>
+    <text class="section-body">部分剧本涉及敏感情感场景（如失去、分离、遗憾等）。如果您在使用过程中感到不适，请随时停止使用，并寻求身边亲友或专业人士的支持。\n\n心理援助热线：400-161-9995</text>
+  </view>
+
+  <view class="section">
+    <text class="section-title">四、知识产权</text>
+    <text class="section-body">本产品所有剧本内容、界面设计、AI 生成文本的版权归开发者所有。未经授权，不得复制、转载或商业使用。</text>
+  </view>
+
+  <view class="section">
+    <text class="section-title">五、免责声明</text>
+    <text class="section-body">AI 生成内容具有不确定性，开发者不对 AI 输出内容的准确性负责。因使用本产品产生的任何情绪影响，开发者不承担法律责任。</text>
+  </view>
+
+  <view class="section">
+    <text class="section-title">六、协议变更</text>
+    <text class="section-body">我们可能适时更新本协议。继续使用本产品即视为接受更新后的协议内容。</text>
+  </view>
+</view>

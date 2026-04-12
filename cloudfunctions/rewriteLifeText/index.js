@@ -7,11 +7,9 @@ cloud.init({
   env: cloud.DYNAMIC_CURRENT_ENV
 });
 
-const MAX_TEXT_LENGTH = 640;
+const MAX_TEXT_LENGTH = 1200;
 const MAX_SHARE_LINE_LENGTH = 80;
-const MAX_OPTION_LENGTH = 18;
-const CACHE_TTL_MS = 30000;
-const responseCache = new Map();
+const MAX_OPTION_LENGTH = 20;
 const httpAgent = new http.Agent({ keepAlive: true });
 const httpsAgent = new https.Agent({ keepAlive: true });
 
@@ -58,37 +56,26 @@ function handleHealthCheck() {
 }
 
 async function handleGenerateStoryTurn(payload) {
+  const startedAt = Date.now();
+  const config = getConfig();
   try {
-    const config = getConfig();
     if (!config.apiKey || !config.endpoint || !config.model) {
       console.warn("[rewriteLifeText] missing_config", {
-        slot: payload && payload.slot,
         missing: collectMissingConfig(config)
       });
-      return createErrorResponse("missing_rewrite_config", payload && payload.slot, false);
+      return createErrorResponse("missing_rewrite_config", null, false);
     }
 
     const request = sanitizePayload(payload);
     if (!request.ok) {
       console.warn("[rewriteLifeText] invalid_payload", {
-        slot: payload && payload.slot,
         reason: request.reason,
         payloadKeys: payload && typeof payload === "object" ? Object.keys(payload) : []
       });
-      return createErrorResponse("invalid_payload", payload && payload.slot, false);
-    }
-
-    const cacheKey = createCacheKey(request.value);
-    const cached = readCache(cacheKey);
-    if (cached) {
-      console.log("[rewriteLifeText] cache_hit", {
-        slot: request.value.slot
-      });
-      return cached;
+      return createErrorResponse("invalid_payload", null, false);
     }
 
     console.log("[rewriteLifeText] upstream_request", {
-      slot: request.value.slot,
       endpoint: maskEndpoint(config.endpoint),
       model: config.model,
       timeoutMs: config.timeoutMs
@@ -105,32 +92,32 @@ async function handleGenerateStoryTurn(payload) {
       buildMessages(request.value)
     );
 
-    const parsed = parseModelJson(responseText, request.value.slot);
+    const parsed = parseModelJson(responseText);
     if (!parsed.ok) {
       console.warn("[rewriteLifeText] invalid_model_json", {
-        slot: request.value.slot,
         reason: parsed.reason,
         preview: limit(responseText, 220)
       });
-      return createErrorResponse(parsed.reason, request.value.slot);
+      return createErrorResponse(parsed.reason, null);
     }
 
     const successResponse = createSuccessResponse(parsed.value);
     console.log("[rewriteLifeText] upstream_success", {
-      slot: request.value.slot,
-      textLength: successResponse.text.length,
-      choiceCount: successResponse.choices.length
+      timeoutMs: config.timeoutMs,
+      elapsedMs: Date.now() - startedAt,
+      npcMessageCount: successResponse.npc_messages.length,
+      choiceCount: successResponse.quick_replies.length
     });
-    writeCache(cacheKey, successResponse);
     return successResponse;
   } catch (error) {
     const errorCode = inferErrorCode(error);
     console.error("[rewriteLifeText] upstream_error", {
-      slot: payload && payload.slot,
+      timeoutMs: config.timeoutMs,
+      elapsedMs: Date.now() - startedAt,
       code: errorCode,
       message: error && error.message ? error.message : "unknown_error"
     });
-    return createErrorResponse(errorCode, payload && payload.slot);
+    return createErrorResponse(errorCode, null);
   }
 }
 
@@ -145,15 +132,17 @@ function getConfig() {
     model: String(
       process.env.REWRITE_MODEL || process.env.OPENAI_MODEL || ""
     ).trim(),
-    timeoutMs: toNumber(process.env.REWRITE_TIMEOUT_MS, 12000),
-    temperature: toNumber(process.env.REWRITE_TEMPERATURE, 0.55),
-    maxTokens: toNumber(process.env.REWRITE_MAX_TOKENS, 220)
+    timeoutMs: toNumber(process.env.REWRITE_TIMEOUT_MS, 12000),  // 默认 12 秒，留余量让云函数在 20s 限制内返回错误
+    temperature: toNumber(process.env.REWRITE_TEMPERATURE, 1.0),  // 规范要求 1.0，保证重玩差异
+    maxTokens: toNumber(process.env.REWRITE_MAX_TOKENS, 150)      // 规范要求 150
   };
 }
 
 function sanitizePayload(payload) {
   const safe = payload && typeof payload === "object" ? payload : {};
-  if (!safe.slot || !safe.permanentProfile || !safe.currentNarrative) {
+
+  // 新的聊天格式：需要 script 和 chatHistory
+  if (!safe.script || !Array.isArray(safe.chatHistory)) {
     return {
       ok: false,
       reason: "invalid_payload"
@@ -163,29 +152,17 @@ function sanitizePayload(payload) {
   return {
     ok: true,
     value: {
-      slot: String(safe.slot || "event").trim(),
-      permanentProfile: trimContext(
-        safe.permanentProfile && typeof safe.permanentProfile === "object"
-          ? safe.permanentProfile
-          : {}
-      ),
-      currentNarrative: limit(safe.currentNarrative, 1200),
-      keyNodes: Array.isArray(safe.keyNodes)
-        ? safe.keyNodes.map((item) => limit(item, 100)).filter(Boolean).slice(-5)
+      script: trimContext(safe.script),
+      chatHistory: Array.isArray(safe.chatHistory)
+        ? safe.chatHistory.slice(-10).map(msg => ({
+            role: msg.role,
+            text: limit(msg.text, 200)
+          }))
         : [],
-      userInput: trimContext(
-        safe.userInput && typeof safe.userInput === "object"
-          ? safe.userInput
-          : {}
-      ),
-      parsedIntent: trimContext(
-        safe.parsedIntent && typeof safe.parsedIntent === "object" ? safe.parsedIntent : {}
-      ),
-      phase: limit(safe.phase, 12),
-      roundCount: toNumber(safe.roundCount, 0),
-      relationshipSummary: Array.isArray(safe.relationshipSummary)
-        ? safe.relationshipSummary.map((item) => limit(item, 80)).filter(Boolean).slice(0, 4)
-        : []
+      playerInput: limit(safe.playerInput, 200),
+      round: toNumber(safe.round, 1),
+      relationship: toNumber(safe.relationship, 0.5),
+      tension: toNumber(safe.tension, 0.2)
     }
   };
 }
@@ -227,24 +204,32 @@ function callOpenAICompat(config, messages) {
       "Content-Type": "application/json",
       "Content-Length": Buffer.byteLength(body),
       Authorization: `Bearer ${config.apiKey}`
-    },
-    timeout: config.timeoutMs
+    }
   };
 
   return new Promise((resolve, reject) => {
+    let settled = false;
+
+    // 用 setTimeout 实现真正的总时长超时，避免 http.request timeout 只覆盖 socket 空闲的问题
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      req.destroy();
+      reject(new Error("upstream_timeout"));
+    }, config.timeoutMs);
+
     const req = transport.request(options, (res) => {
       let raw = "";
       res.on("data", (chunk) => {
         raw += chunk;
       });
       res.on("end", () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
         try {
           if (res.statusCode < 200 || res.statusCode >= 300) {
-            reject(
-              new Error(
-                `upstream_http_${res.statusCode}:${limit(raw, 220)}`
-              )
-            );
+            reject(new Error(`upstream_http_${res.statusCode}:${limit(raw, 220)}`));
             return;
           }
           const parsed = JSON.parse(raw);
@@ -261,11 +246,10 @@ function callOpenAICompat(config, messages) {
     });
 
     req.on("error", (error) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
       reject(error);
-    });
-
-    req.on("timeout", () => {
-      req.destroy(new Error("upstream_timeout"));
     });
 
     req.write(body);
@@ -312,7 +296,7 @@ function getMessageContent(parsed) {
   return "";
 }
 
-function parseModelJson(text, slot) {
+function parseModelJson(text) {
   const source = String(text || "").trim();
   const extracted = extractJsonBlock(source);
   if (!extracted) {
@@ -324,21 +308,27 @@ function parseModelJson(text, slot) {
 
   try {
     const parsed = JSON.parse(extracted);
+
+    // 新的聊天格式：npc_messages, emotion, quick_replies, relationship_change, is_key_moment
     const normalized = {
-      text: limit(parsed.text, MAX_TEXT_LENGTH)
+      npc_messages: Array.isArray(parsed.npc_messages)
+        ? parsed.npc_messages.map(msg => limit(msg, 200)).slice(0, 4)
+        : [],
+      emotion: limit(parsed.emotion, 20) || "平静",
+      quick_replies: Array.isArray(parsed.quick_replies)
+        ? parsed.quick_replies.map(opt => limit(opt, 15)).slice(0, 3)
+        : ["继续", "换个说法", "不说了"],
+      relationship_change: toNumber(parsed.relationship_change, 0),
+      is_key_moment: Boolean(parsed.is_key_moment)
     };
-    if (!normalized.text) {
+
+    if (!normalized.npc_messages || normalized.npc_messages.length === 0) {
       return {
         ok: false,
-        reason: "missing_story_text"
+        reason: "missing_npc_messages"
       };
     }
-    normalized.shareLine =
-      slot === "ending" && parsed.shareLine
-        ? limit(parsed.shareLine, MAX_SHARE_LINE_LENGTH)
-        : "";
-    normalized.choices = normalizeChoices(parsed.choices || parsed.nextOptions, slot);
-    normalized.state_update = normalizeStateUpdate(parsed.state_update);
+
     return {
       ok: true,
       value: normalized
@@ -354,52 +344,29 @@ function parseModelJson(text, slot) {
 function createSuccessResponse(response) {
   return {
     ok: true,
-    text: String(response && response.text ? response.text : "").trim(),
-    shareLine: String(response && response.shareLine ? response.shareLine : "").trim(),
-    choices: Array.isArray(response && response.choices) ? response.choices.slice(0, 3) : [],
-    state_update: normalizeStateUpdate(response && response.state_update)
+    npc_messages: Array.isArray(response && response.npc_messages) ? response.npc_messages : [],
+    emotion: String(response && response.emotion ? response.emotion : "平静").trim(),
+    quick_replies: Array.isArray(response && response.quick_replies) ? response.quick_replies.slice(0, 3) : [],
+    relationship_change: toNumber(response && response.relationship_change, 0),
+    is_key_moment: Boolean(response && response.is_key_moment)
   };
 }
 
 function createErrorResponse(code, slot, retryable) {
   return {
     ok: false,
-    text: "",
-    shareLine: "",
-    choices: [],
-    state_update: createEmptyStateUpdate(),
+    npc_messages: [],
+    emotion: "平静",
+    quick_replies: [],
+    relationship_change: 0,
+    is_key_moment: false,
     errorCode: code || "cloud_request_failed",
     errorMessage: getErrorMessage(code),
     retryable: retryable !== false,
-    slot: slot || "event"
+    slot: slot || "chat"
   };
 }
 
-function normalizeChoices(nextOptions, slot) {
-  if (slot !== "event") {
-    return [];
-  }
-  if (!Array.isArray(nextOptions)) {
-    return ["往前走一步", "先把日子稳住", "再观察一下"];
-  }
-  const normalized = [];
-  nextOptions
-    .map((item) => limit(item, MAX_OPTION_LENGTH))
-    .filter(Boolean)
-    .slice(0, 5)
-    .forEach((item) => {
-      if (!normalized.includes(item)) {
-        normalized.push(item);
-      }
-    });
-  const fallback = ["往前走一步", "先把日子稳住", "再观察一下"];
-  fallback.forEach((item) => {
-    if (normalized.length < 3 && !normalized.includes(item)) {
-      normalized.push(item);
-    }
-  });
-  return normalized.slice(0, 3);
-}
 
 function extractJsonBlock(text) {
   const fencedMatch = text.match(/```json\s*([\s\S]*?)```/i);
@@ -446,57 +413,6 @@ function maskEndpoint(endpoint) {
   }
 }
 
-function createEmptyStateUpdate() {
-  return {
-    money: 0,
-    health: 0,
-    emotion: "",
-    life_satisfaction: 0,
-    age_increment: 1,
-    career: null,
-    location: null,
-    relationship: null,
-    skill_growth: null,
-    personality_shift: null,
-    value_shift: null,
-    is_key_event: false,
-    is_major_event: false,
-    event_summary: null,
-    life_tags_add: [],
-    life_tags_remove: []
-  };
-}
-
-function normalizeStateUpdate(update) {
-  const safe = update && typeof update === "object" ? update : {};
-  return {
-    money: clampNumber(safe.money, -100000, 100000, 0),
-    health: clampNumber(safe.health, -0.2, 0.2, 0),
-    emotion: safe.emotion ? limit(safe.emotion, 16) : "",
-    life_satisfaction: clampNumber(safe.life_satisfaction, -0.2, 0.2, 0),
-    age_increment: clampNumber(safe.age_increment, 0, 2, 1),
-    career: safe.career && typeof safe.career === "object" ? safe.career : null,
-    location: safe.location && typeof safe.location === "object" ? safe.location : null,
-    relationship: safe.relationship && typeof safe.relationship === "object" ? safe.relationship : null,
-    skill_growth: safe.skill_growth && typeof safe.skill_growth === "object" ? safe.skill_growth : null,
-    personality_shift: safe.personality_shift && typeof safe.personality_shift === "object" ? safe.personality_shift : null,
-    value_shift: safe.value_shift && typeof safe.value_shift === "object" ? safe.value_shift : null,
-    is_key_event: Boolean(safe.is_key_event),
-    is_major_event: Boolean(safe.is_major_event),
-    event_summary: safe.event_summary ? limit(safe.event_summary, 80) : null,
-    life_tags_add: Array.isArray(safe.life_tags_add)
-      ? safe.life_tags_add.map((item) => limit(item, 20)).filter(Boolean).slice(0, 4)
-      : [],
-    life_tags_remove: Array.isArray(safe.life_tags_remove)
-      ? safe.life_tags_remove.map((item) => limit(item, 20)).filter(Boolean).slice(0, 4)
-      : []
-  };
-}
-
-function clampNumber(value, min, max, fallback) {
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? Math.max(min, Math.min(max, parsed)) : fallback;
-}
 
 function inferErrorCode(error) {
   const message = String((error && error.message) || "");
@@ -517,39 +433,14 @@ function getErrorMessage(code) {
       return "请求格式不完整，请重新发起一次。";
     case "invalid_model_json":
       return "AI 返回格式不对，请稍后重试。";
+    case "missing_story_text":
+      return "AI 这次没有返回有效内容，请重试一次。";
     case "upstream_timeout":
       return "AI 生成超时了，请重试一次。";
     case "unknown_action":
       return "云函数动作未识别，请更新小程序和云函数版本。";
     default:
       return "AI 服务暂时不稳定，请重试一次。";
-  }
-}
-
-function createCacheKey(payload) {
-  return JSON.stringify(payload);
-}
-
-function readCache(key) {
-  const cached = responseCache.get(key);
-  if (!cached) {
-    return null;
-  }
-  if (Date.now() - cached.createdAt > CACHE_TTL_MS) {
-    responseCache.delete(key);
-    return null;
-  }
-  return cached.value;
-}
-
-function writeCache(key, value) {
-  responseCache.set(key, {
-    createdAt: Date.now(),
-    value
-  });
-  if (responseCache.size > 60) {
-    const oldestKey = responseCache.keys().next().value;
-    responseCache.delete(oldestKey);
   }
 }
 

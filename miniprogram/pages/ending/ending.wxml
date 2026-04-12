@@ -1,0 +1,77 @@
+<view class="container">
+  <view class="ending-card">
+    <!-- 结局标题 -->
+    <view class="ending-header">
+      <text class="ending-title">你的结局</text>
+      <text class="ending-type">「{{ending.mainEnding}}」</text>
+      <view class="ending-rarity">
+        <text class="rarity-text">{{ending.rarityText}}</text>
+      </view>
+    </view>
+
+    <!-- 一句话总结 -->
+    <view class="ending-oneliner">
+      <text>{{ending.oneLiner}}</text>
+    </view>
+
+    <!-- 结局描述 -->
+    <view class="ending-summary">
+      <text>{{ending.summary}}</text>
+    </view>
+
+    <!-- 关键时刻 -->
+    <view class="ending-section" wx:if="{{ending.keyMoments && ending.keyMoments.length > 0}}">
+      <text class="section-title">关键时刻</text>
+      <view class="key-moments">
+        <view class="key-moment" wx:for="{{ending.keyMoments}}" wx:key="index">
+          <text>• {{item}}</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 性格标签 -->
+    <view class="ending-section" wx:if="{{ending.personalityTags && ending.personalityTags.length > 0}}">
+      <text class="section-title">你的性格</text>
+      <view class="personality-tags">
+        <text class="tag" wx:for="{{ending.personalityTags}}" wx:key="index">
+          #{{item}}
+        </text>
+      </view>
+    </view>
+
+    <!-- 关系变化 -->
+    <view class="ending-section">
+      <text class="section-title">关系变化</text>
+      <view class="relationship-change">
+        <text>{{ending.relationshipChange.before}} → {{ending.relationshipChange.after}}</text>
+      </view>
+      <view class="relationship-bar">
+        <view class="relationship-fill" style="width: {{ending.relationshipChange.score * 100}}%"></view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 操作按钮 -->
+  <view class="actions">
+    <button class="action-btn action-btn-primary" open-type="share">
+      分享给朋友
+    </button>
+    <button class="action-btn action-btn-save" bindtap="onSaveCard" loading="{{isSaving}}">
+      保存结局卡
+    </button>
+    <button class="action-btn action-btn-secondary" bindtap="onRestart">
+      重新选择
+    </button>
+    <button class="action-btn action-btn-secondary" bindtap="onChangeScript">
+      换个剧本
+    </button>
+  </view>
+
+  <!-- 离屏 canvas，用于生成结局卡图片 -->
+  <canvas type="2d" id="ending-canvas" class="hidden-canvas"></canvas>
+
+  <!-- 情绪兜底文案 -->
+  <view class="emotional-tip">
+    <text>如果你正在经历困难，记得找身边的人聊聊。</text>
+  </view>
+</view>
